@@ -108,7 +108,9 @@ nonisolated struct LastFMProxyStore {
 
     let defaults: UserDefaults
     let keychainService: String
-    var writeCredential: @Sendable (String, String, String) -> Bool = KeychainStore.set
+    var writeCredential: @Sendable (String, String, String) -> Bool = { value, service, account in
+        KeychainStore.set(value, service: service, account: account)
+    }
     static let standard = Self(defaults: .standard, keychainService: "com.bolar.playstatus.lastfm.proxy")
     static let preference = "lastFMProxy.v1"
     private let account = "credentials"
