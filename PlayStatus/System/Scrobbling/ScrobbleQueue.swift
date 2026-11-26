@@ -18,19 +18,21 @@ actor ScrobbleQueue {
 
     private var pending: [ScrobbleSubmission] = []
     private var loaded = false
+    private var generation = UUID()
+    private var flushingGeneration: UUID?
 
     /// Set after a transient failure; nothing is sent again until it passes.
     private var retryNotBefore: Date?
     private var consecutiveFailures = 0
 
-    init(directoryName: String = "Scrobbles") {
+    init(rootURL: URL? = nil) {
         let supportURL = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
-        rootURL = supportURL
+        self.rootURL = rootURL ?? supportURL
             .appendingPathComponent("PlayStatus", isDirectory: true)
-            .appendingPathComponent(directoryName, isDirectory: true)
+            .appendingPathComponent("Scrobbles", isDirectory: true)
             .appendingPathComponent("v1", isDirectory: true)
-        fileURL = rootURL.appendingPathComponent("pending.json", isDirectory: false)
+        fileURL = self.rootURL.appendingPathComponent("pending.json", isDirectory: false)
     }
 
     // MARK: State
@@ -52,6 +54,7 @@ actor ScrobbleQueue {
 
     func clear() {
         ensureLoaded()
+        generation = UUID()
         pending.removeAll()
         retryNotBefore = nil
         consecutiveFailures = 0
@@ -70,7 +73,7 @@ actor ScrobbleQueue {
         case idle
         case sent(Int)
         case waiting
-        case failed(LastFMError)
+        case failed(LastFMError, accepted: Int)
     }
 
     /// Sends as much of the queue as Last.fm will take, oldest first.
@@ -82,46 +85,33 @@ actor ScrobbleQueue {
         guard !pending.isEmpty else { return .idle }
         if let retryNotBefore, Date() < retryNotBefore { return .waiting }
 
+        let current = generation
+        guard flushingGeneration != current else { return .waiting }
+        flushingGeneration = current
+        defer { if flushingGeneration == current { flushingGeneration = nil } }
+
         var sentCount = 0
-        // Oldest first, so a queue that outgrew one batch drains in listening order.
         while !pending.isEmpty {
             let batch = Array(pending.prefix(50))
             do {
-                _ = try await client.scrobble(batch, sessionKey: sessionKey)
-                // Removed only after Last.fm confirms, so a crash mid-flush replays rather
-                // than silently dropping.
-                pending.removeFirst(batch.count)
-                sentCount += batch.count
+                let accepted = try await client.scrobble(batch, sessionKey: sessionKey)
+                guard generation == current else { return .idle }
+                // Enqueues and capacity eviction can change the head while the POST is in flight.
+                let submittedIDs = Set(batch.map(\.id))
+                pending.removeAll { submittedIDs.contains($0.id) }
+                sentCount += accepted
                 persist()
-            } catch let error as LastFMError {
-                switch error {
-                case .transient:
-                    scheduleBackoff()
-                    persist()
-                    return sentCount > 0 ? .sent(sentCount) : .failed(error)
-                case .authenticationRequired, .notConfigured:
-                    // Keep the queue: reconnecting should not cost the user their scrobbles.
-                    scheduleBackoff()
-                    return .failed(error)
-                case .permanent:
-                    // This batch will never be accepted. Dropping it is the only way to stop
-                    // it blocking everything queued behind it.
-                    #if DEBUG
-                    NSLog("PlayStatus scrobble: dropping %d rejected scrobbles: %@",
-                          batch.count, error.message)
-                    #endif
-                    pending.removeFirst(batch.count)
-                    persist()
-                }
             } catch {
+                guard generation == current else { return .idle }
                 scheduleBackoff()
-                return .failed(.transient(error.localizedDescription))
+                let failure = error as? LastFMError ?? .transient("Could not submit scrobbles.")
+                return .failed(failure, accepted: sentCount)
             }
         }
 
         consecutiveFailures = 0
         retryNotBefore = nil
-        return sentCount > 0 ? .sent(sentCount) : .idle
+        return .sent(sentCount)
     }
 
     private func scheduleBackoff() {

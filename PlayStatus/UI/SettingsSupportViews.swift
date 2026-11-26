@@ -356,7 +356,7 @@ enum SettingsTab: String, CaseIterable {
             return ["preferred app", "music", "spotify", "priority", "automation",
                     "permissions", "connection", "verify"]
         case .scrobbling:
-            return ["last.fm", "lastfm", "scrobble", "scrobbling", "account",
+            return ["last.fm", "lastfm", "scrobble", "scrobbling", "account", "proxy", "socks5", "http connect",
                     "now playing", "sign in", "connect", "listening"]
         case .shortcuts:
             return ["hotkey", "hotkeys", "keyboard", "play pause", "next track",

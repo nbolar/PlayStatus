@@ -59,6 +59,9 @@ final class ScrobbleService: ObservableObject {
     /// username is not a secret; the session key it maps to is.
     @AppStorage("lastFMUsername") private var storedUsername: String = ""
 
+    @Published private(set) var authorizationURL: URL?
+    private var accountRevision = UUID()
+    private var queueReset: Task<Void, Never>?
     private var authTask: Task<Void, Never>?
     private var flushTimer: Timer?
 
@@ -117,6 +120,7 @@ final class ScrobbleService: ObservableObject {
             return
         }
         authTask?.cancel()
+        authorizationURL = nil
         connectionState = .awaitingApproval
         lastStatusMessage = "Waiting for approval in your browser…"
 
@@ -124,9 +128,11 @@ final class ScrobbleService: ObservableObject {
             guard let self else { return }
             do {
                 let token = try await LastFMClient.shared.requestToken()
-                guard let url = await LastFMClient.shared.authorizationURL(for: token) else {
+                guard !Task.isCancelled else { return }
+                guard let url = LastFMClient.shared.authorizationURL(for: token) else {
                     throw LastFMError.permanent("Could not build the Last.fm sign-in URL.")
                 }
+                self.authorizationURL = url
                 NSWorkspace.shared.open(url)
 
                 // Poll for roughly two minutes. Until the user clicks Allow, Last.fm answers
@@ -139,18 +145,25 @@ final class ScrobbleService: ObservableObject {
 
                     do {
                         let session = try await LastFMClient.shared.session(forToken: token)
+                        guard !Task.isCancelled else { return }
+                        self.authorizationURL = nil
                         self.finishConnecting(key: session.key, username: session.username)
                         return
                     } catch let error as LastFMError where error.isTransient {
                         continue
                     }
                 }
+                self.authorizationURL = nil
                 self.connectionState = .failed("Sign-in timed out. Try again.")
                 self.lastStatusMessage = ""
             } catch let error as LastFMError {
+                guard !Task.isCancelled else { return }
+                self.authorizationURL = nil
                 self.connectionState = .failed(error.message)
                 self.lastStatusMessage = ""
             } catch {
+                guard !Task.isCancelled else { return }
+                self.authorizationURL = nil
                 self.connectionState = .failed(error.localizedDescription)
                 self.lastStatusMessage = ""
             }
@@ -160,6 +173,7 @@ final class ScrobbleService: ObservableObject {
     func cancelConnect() {
         authTask?.cancel()
         authTask = nil
+        authorizationURL = nil
         connectionState = storedUsername.isEmpty ? .disconnected : .connected(username: storedUsername)
         lastStatusMessage = ""
     }
@@ -172,6 +186,8 @@ final class ScrobbleService: ObservableObject {
         // Reconnecting the same account (after an expired key, say) keeps its tally; signing in
         // as someone else must not inherit the previous account's number.
         if storedUsername != username {
+            accountRevision = UUID()
+            if !storedUsername.isEmpty { resetQueue() }
             acceptedCount = 0
             lastAcceptedAt = nil
             UserDefaults.standard.removeObject(forKey: Self.acceptedCountKey)
@@ -186,8 +202,10 @@ final class ScrobbleService: ObservableObject {
     }
 
     func disconnect() {
+        accountRevision = UUID()
         authTask?.cancel()
         authTask = nil
+        authorizationURL = nil
         if !storedUsername.isEmpty {
             KeychainStore.delete(service: Self.keychainService, account: storedUsername)
         }
@@ -202,7 +220,11 @@ final class ScrobbleService: ObservableObject {
         UserDefaults.standard.removeObject(forKey: Self.acceptedCountKey)
         UserDefaults.standard.removeObject(forKey: Self.lastAcceptedAtKey)
         UserDefaults.standard.removeObject(forKey: Self.countingSinceKey)
-        Task {
+        resetQueue()
+    }
+
+    private func resetQueue() {
+        queueReset = Task {
             await ScrobbleQueue.shared.clear()
             self.refreshPendingCount()
         }
@@ -243,7 +265,10 @@ final class ScrobbleService: ObservableObject {
         let submission = ScrobbleSubmission(track: track, startedAt: startedAt)
         guard submission.isSubmittable else { return }
 
+        let revision = accountRevision
         Task {
+            await queueReset?.value
+            guard revision == accountRevision else { return }
             await ScrobbleQueue.shared.enqueue(submission)
             self.refreshPendingCount()
             await self.flushNow()
@@ -273,9 +298,13 @@ final class ScrobbleService: ObservableObject {
     }
 
     private func flushNow() async {
-        guard scrobblingEnabled, let key = sessionKey else { return }
+        let revision = accountRevision
+        await queueReset?.value
+        guard revision == accountRevision, scrobblingEnabled, case .connected = connectionState,
+              let key = sessionKey else { return }
         let outcome = await ScrobbleQueue.shared.flush(sessionKey: key)
         refreshPendingCount()
+        guard revision == accountRevision else { return }
 
         switch outcome {
         case .sent(let count):
@@ -283,8 +312,9 @@ final class ScrobbleService: ObservableObject {
             // A successful send clears whatever failure was being shown; leaving a stale error
             // above a rising count is the confusing part.
             lastStatusMessage = ""
-        case .failed(let error):
-            if case .authenticationRequired = error {
+        case .failed(let error, let count):
+            recordAccepted(count)
+            if case .authenticationRequired = error, key == sessionKey {
                 // The key is dead; make the user reconnect rather than retrying forever.
                 connectionState = .failed("Last.fm sign-in expired. Reconnect to keep scrobbling.")
             }
