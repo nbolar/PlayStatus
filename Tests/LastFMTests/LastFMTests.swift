@@ -144,9 +144,10 @@ final class LastFMTests: XCTestCase {
             defer { calls.fulfill() }
             let query = URLComponents(url: request.request.url!, resolvingAgainstBaseURL: false)?.queryItems
             let method = query?.first(where: { $0.name == "method" })?.value
-            if method == "chart.getTopArtists" {
+            if method == "auth.getToken", query?.contains(where: { $0.name == "api_key" }) == false {
                 XCTAssertTrue(request is SystemRouteStub)
-                XCTAssertFalse(query?.contains { $0.name == "api_key" } ?? true)
+                XCTAssertEqual(Set(query?.map(\.name) ?? []), ["method", "format"])
+                XCTAssertEqual(request.request.httpMethod, "GET")
                 request.reply(403, #"{"error":10,"message":"Invalid API key"}"#)
             } else {
                 XCTAssertTrue(request is ManualRouteStub)
@@ -210,6 +211,29 @@ final class LastFMTests: XCTestCase {
         let outcome = await restored.flush(sessionKey: sessionKey, client: client)
         XCTAssertEqual(outcome, .sent(1))
         XCTAssertEqual(try persisted(), [])
+    }
+
+    func testKeylessProbeDistinguishesAPIRefusalsFromProxyAndHTTPFailures() async throws {
+        let client = makeClient()
+        for code in [6, 10, 13] {
+            APIStub.handle = { $0.reply(400, #"{"error":\#(code),"message":"Missing credentials"}"#) }
+            try await client.testProxy(manual)
+        }
+        let cases = [
+            (403, #"{"error":11,"message":"Access Denied"}"#, "API error 11 (HTTP 403): Access Denied"),
+            (400, "<html/>", "without a recognizable Last.fm API response"),
+            (407, #"{"error":10,"message":"Invalid API key"}"#, "proxy requires authentication"),
+            (503, #"{"error":6,"message":"Service unavailable"}"#, "API error 6 (HTTP 503)")
+        ]
+        for (status, body, expected) in cases {
+            APIStub.handle = { $0.reply(status, body) }
+            do {
+                try await client.testProxy(manual)
+                XCTFail("Unexpected success for HTTP \\(status)")
+            } catch let error as LastFMProxyError {
+                XCTAssertTrue(error.message.contains(expected), error.message)
+            }
+        }
     }
 
     func testExplicitIgnoredReceiptAndDeniedDiagnostic() async throws {

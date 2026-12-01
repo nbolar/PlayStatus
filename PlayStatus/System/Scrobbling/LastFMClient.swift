@@ -106,14 +106,14 @@ actor LastFMClient {
         return settings
     }
 
-    /// An unsigned read with no API key has a predictable Last.fm response (error 10).
+    /// Probe an authentication method without credentials. A missing-parameter or signature
+    /// error confirms reachability without issuing a usable token or submitting a play.
     /// Its own short-lived session lets the user test an unsaved route.
     func testProxy(_ draft: LastFMProxySettings) async throws {
         let probe = makeSession(try draft.configuration())
         defer { probe.invalidateAndCancel() }
         let url = endpoint.appending(queryItems: [
-            URLQueryItem(name: "method", value: "chart.getTopArtists"),
-            URLQueryItem(name: "limit", value: "1"),
+            URLQueryItem(name: "method", value: "auth.getToken"),
             URLQueryItem(name: "format", value: "json")
         ])
         let data: Data
@@ -123,14 +123,20 @@ actor LastFMClient {
         } catch {
             throw LastFMProxyError(Self.networkMessage(for: draft.mode))
         }
-        let status = (response as? HTTPURLResponse)?.statusCode
-        guard [200, 400, 403].contains(status),
-              let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              Self.integer(body["error"]) == 10 else {
-            if let status, !(200..<300).contains(status) {
-                throw LastFMProxyError("The connection test returned HTTP \(status).")
-            }
-            throw LastFMProxyError("The connection did not return the expected Last.fm API response.")
+        guard let status = (response as? HTTPURLResponse)?.statusCode else {
+            throw LastFMProxyError("The connection test did not receive an HTTP response.")
+        }
+        if status == 407 {
+            throw LastFMProxyError("The proxy requires authentication (HTTP 407). Check its username and password.")
+        }
+        guard let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let code = Self.integer(body["error"]),
+              let message = (body["message"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !message.isEmpty else {
+            throw LastFMProxyError("Received HTTP \(status) without a recognizable Last.fm API response.")
+        }
+        guard [200, 400, 403].contains(status), [6, 10, 13].contains(code) else {
+            throw LastFMProxyError("Reached Last.fm. API error \(code) (HTTP \(status)): \(message.prefix(160))")
         }
     }
 
