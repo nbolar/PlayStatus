@@ -160,6 +160,7 @@ brew upgrade --cask --greedy nbolar/playstatus/playstatus
 ### Scrobbling
 
 - Connect or disconnect a Last.fm account
+- Choose System settings, SOCKS5, or HTTP CONNECT for Last.fm API requests. Optional proxy credentials are stored in Keychain. Test an unsaved route or apply it immediately. Your sign-in browser uses its own network settings.
 - Enable or pause scrobbling without disconnecting
 - Scrobble from Music and from Spotify, independently
 - Send `now playing` updates
@@ -262,7 +263,7 @@ The new SwiftUI version includes a dedicated walkthrough window for both first-r
 - The media cache stores lyrics and artwork locally on your Mac and caps itself at 50 MB.
 - Lyrics are third-party content and may be incomplete or unavailable.
 - Play history is stored on this Mac and never uploaded. It holds up to 5,000 plays, trimmed oldest-first, and can be cleared from `Settings -> General`.
-- Nothing is sent to Last.fm unless you connect an account. Scrobbling sends the track title, artist, album, duration, and the time the play started — the same fields any scrobbler sends.
+- The connection test sends a keyless API request. With a connected account, scrobbling sends the track title, artist, album, duration, and the time the play started — the same fields any scrobbler sends.
 - Your Last.fm session key is stored in the macOS Keychain, never in preferences. Disconnecting deletes it. PlayStatus never sees or stores your Last.fm password: sign-in happens on Last.fm's own site in your browser.
 - Replaying a track from history stages a playlist named `PlayStatus Queue` in your Music library, reused and overwritten each time. With iCloud Music Library enabled it will sync to your other devices.
 

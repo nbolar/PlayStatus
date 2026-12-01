@@ -3,10 +3,8 @@ import Security
 
 /// Minimal generic-password wrapper.
 ///
-/// PlayStatus is not sandboxed, so this needs no entitlement and no access group. The only
-/// secret it holds is the Last.fm session key, which never expires — losing it means the user
-/// has to reconnect, so it belongs in the Keychain rather than `UserDefaults`.
-enum KeychainStore {
+/// PlayStatus keeps its Last.fm session and proxy credentials in separate services.
+nonisolated enum KeychainStore {
     enum KeychainError: Swift.Error {
         case unexpectedStatus(OSStatus)
     }
