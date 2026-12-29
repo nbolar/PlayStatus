@@ -342,6 +342,19 @@ enum WhatsNewCatalog {
                     accent: .violet
                 )
             ]
+        ),
+        WhatsNewRelease(
+            version: ReleaseVersion("3.1.4")!,
+            headline: "Just the record",
+            summary: "The Vinyl artwork style loses its black square.",
+            highlights: [
+                WhatsNewHighlight(
+                    symbolName: "opticaldisc",
+                    title: "Vinyl shows only the record",
+                    message: "The black square behind the disc is gone, along with the album colours that poked out at its corners. Your player background shows around the record instead.",
+                    accent: .pink
+                )
+            ]
         )
     ]
 
