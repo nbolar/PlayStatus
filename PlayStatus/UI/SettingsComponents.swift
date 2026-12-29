@@ -556,6 +556,8 @@ struct MotionStyleTiles: View {
                                 lineWidth: isSelected ? 2 : 1
                             )
                     )
+                    // The vinyl tile hides its cover, which leaves nothing there to click.
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(style.displayName))

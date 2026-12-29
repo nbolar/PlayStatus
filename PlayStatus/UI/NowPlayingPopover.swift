@@ -384,14 +384,32 @@ struct NowPlayingPopover: View {
             let plateRadius = lerp(regularArtworkCornerRadius, miniArtworkCornerRadius, progress)
             let plateShape = RoundedRectangle(cornerRadius: plateRadius, style: .continuous)
 
-            MorphingArtworkImage(image: model.artwork, tint: model.glassTint)
-                .frame(width: max(0, plateRect.width), height: max(0, plateRect.height))
-                .clipShape(plateShape)
-                .overlay(plateShape.stroke(.white.opacity(playerHairlineOpacity), lineWidth: playerHairlineWidth))
+            if showsVinylRecord {
+                // Both settled modes show a bare record, so that is what has to travel.
+                VinylRecordView(
+                    artworkSide: max(0, min(plateRect.width, plateRect.height)),
+                    tint: model.glassTint,
+                    artworkImage: model.artwork,
+                    shouldSpinVinyl: model.isPlaying
+                )
                 .position(x: plateRect.midX, y: plateRect.midY)
-                .shadow(color: .black.opacity(0.34), radius: 18, x: 0, y: 10)
-                .allowsHitTesting(false)
+            } else {
+                MorphingArtworkImage(image: model.artwork, tint: model.glassTint)
+                    .frame(width: max(0, plateRect.width), height: max(0, plateRect.height))
+                    .clipShape(plateShape)
+                    .overlay(plateShape.stroke(.white.opacity(playerHairlineOpacity), lineWidth: playerHairlineWidth))
+                    .position(x: plateRect.midX, y: plateRect.midY)
+                    .shadow(color: .black.opacity(0.34), radius: 18, x: 0, y: 10)
+                    .allowsHitTesting(false)
+            }
         }
+    }
+
+    /// Mirrors `ArtworkMotionModifier`'s own rule for replacing the cover with a record.
+    private var showsVinylRecord: Bool {
+        model.artworkMotionStyle == .vinylSpin
+            && model.animatedArtworkEnabled
+            && model.effectiveAnimatedArtworkURL == nil
     }
 
     private func lerp(_ from: CGFloat, _ to: CGFloat, _ progress: Double) -> CGFloat {

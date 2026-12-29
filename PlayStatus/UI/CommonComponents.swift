@@ -216,6 +216,9 @@ private struct ArtworkMotionModifier: ViewModifier {
 
     private func interactiveMotionContent(_ content: Content) -> some View {
         content
+            // The record replaces the cover rather than sitting on it. Hiding it here takes
+            // the cover's square hairline, bloom and shadow with it.
+            .opacity(shouldShowVinylOverlay ? 0 : 1)
             .background(ArtworkSizeReader(size: $viewSize))
             .scaleEffect(parallaxScale)
             .offset(x: parallaxOffset.width, y: parallaxOffset.height)
@@ -246,7 +249,7 @@ private struct ArtworkMotionModifier: ViewModifier {
             GeometryReader { proxy in
                 let side = max(0, min(proxy.size.width, proxy.size.height))
                 if side > 1 {
-                    VinylPlaybackOverlay(
+                    VinylRecordView(
                         artworkSide: side,
                         tint: tint,
                         artworkImage: artworkImage,
@@ -346,12 +349,14 @@ private struct ArtworkSizeReader: View {
     }
 }
 
-private struct VinylPlaybackOverlay: View {
+/// A free-standing record: just the disc on a round shadow, with whatever is behind it
+/// showing in the corners. Shared with the mode morph so the disc is what travels.
+struct VinylRecordView: View {
     let artworkSide: CGFloat
     let tint: Color
     let artworkImage: NSImage?
     let shouldSpinVinyl: Bool
-    let rotationTurns: Double
+    var rotationTurns: Double = 0
 
     private var vinylDiscDiameter: CGFloat { artworkSide * 0.98 }
     private var vinylCenterLabelDiameter: CGFloat { vinylDiscDiameter * 0.82 }
@@ -361,35 +366,26 @@ private struct VinylPlaybackOverlay: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(Color.black.opacity(0.95))
+            // The shadow hangs off this still circle rather than the disc, so the spin
+            // never forces its blur to be recomputed.
+            Circle()
+                .fill(.black)
+                .shadow(color: .black.opacity(0.34), radius: 18, x: 0, y: 10)
 
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            tint.opacity(0.16),
-                            .black.opacity(0.22),
-                            .white.opacity(0.06)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .blendMode(.screen)
-                .opacity(0.62)
-
-            vinylDisc
-                .frame(width: vinylDiscDiameter, height: vinylDiscDiameter)
+            ZStack {
+                Circle().fill(.black)
+                vinylDisc
+            }
+            .clipShape(Circle())
+            // The screen blends composite straight into the destination, so an
+            // ancestor's opacity — the settings tab transition, the popover fade —
+            // skips them and the disc stays fully visible while everything around
+            // it fades. Grouping resolves the blends against the disc's own black
+            // fill first, leaving one layer that honours inherited opacity.
+            .compositingGroup()
         }
+        .frame(width: vinylDiscDiameter, height: vinylDiscDiameter)
         .frame(width: artworkSide, height: artworkSide)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        // The screen blends composite straight into the destination, so an
-        // ancestor's opacity — the settings tab transition, the popover fade —
-        // skips them and the disc stays fully visible while everything around
-        // it fades. Grouping resolves the blends against the disc's own black
-        // fill first, leaving one layer that honours inherited opacity.
-        .compositingGroup()
         .allowsHitTesting(false)
     }
 
