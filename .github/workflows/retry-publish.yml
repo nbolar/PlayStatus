@@ -1,0 +1,73 @@
+name: Retry Update Channels After Runner Shortage
+
+# GitHub drops a job that waits about 15 minutes without finding a macOS runner, which
+# strands a published release short of Sparkle and Homebrew. This re-runs the publish
+# workflow when that happens, and only then: a job that got a runner and failed has a
+# real problem that a retry would hide.
+
+on:
+  workflow_run:
+    workflows: ["Publish PlayStatus Update Channels"]
+    types: [completed]
+  # Changing this file on master also picks up the newest publish run, if it is stranded.
+  push:
+    branches: [master]
+    paths: [".github/workflows/retry-publish.yml"]
+
+permissions:
+  actions: write
+
+concurrency:
+  group: retry-publish
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    if: github.event_name == 'push' || github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Re-run while no runner picks the job up
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          MAX_ATTEMPTS: "6"
+          RETRY_WAIT: "300"
+          POLL_WAIT: "30"
+        run: |
+          set -euo pipefail
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID="$(gh api "repos/$GH_REPO/actions/workflows/publish-release.yml/runs?per_page=1" --jq '.workflow_runs[0].id')"
+          fi
+
+          while true; do
+            read -r status conclusion attempt < <(
+              gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq '"\(.status) \(.conclusion) \(.run_attempt)"'
+            )
+            if [ "$status" != "completed" ]; then
+              sleep "$POLL_WAIT"
+              continue
+            fi
+            echo "Run $RUN_ID attempt $attempt: $conclusion"
+            if [ "$conclusion" != "failure" ]; then
+              exit 0
+            fi
+
+            steps_run="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$attempt/jobs" --jq '[.jobs[].steps[]?] | length')"
+            if [ "$steps_run" != "0" ]; then
+              echo "::error::The publish job ran and failed. Not retrying; read its log."
+              exit 1
+            fi
+            if [ "$attempt" -ge "$MAX_ATTEMPTS" ]; then
+              echo "::error::No runner after $attempt attempts. Re-run the publish workflow by hand."
+              exit 1
+            fi
+
+            # The first attempt here goes straight out; later ones give capacity time to return.
+            if [ "$attempt" -gt 1 ]; then
+              sleep "$RETRY_WAIT"
+            fi
+            gh run rerun "$RUN_ID" --failed
+            sleep "$POLL_WAIT"
+          done

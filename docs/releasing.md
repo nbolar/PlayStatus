@@ -108,6 +108,10 @@ workflow on `main` and use its manual dispatch with the existing annotated tag.
 The workflow still verifies that tag remotely before it can publish anything;
 never delete or retarget a published release tag.
 
+If the update-channel job fails because no macOS runner picked it up, `Retry Update
+Channels After Runner Shortage` re-runs it, up to six attempts in all. A job that
+started and then failed is never retried automatically.
+
 Release ZIPs, GitHub Release assets, and existing tags are immutable. If any
 post-release issue is discovered, publish a new version and build number rather
 than replacing an asset or retagging a release.
