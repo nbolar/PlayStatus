@@ -14,3 +14,12 @@ an auto-updating cask, run:
 ```sh
 brew upgrade --cask --greedy playstatus
 ```
+
+Homebrew 6 and later only loads third-party casks you have trusted. The install
+command above trusts PlayStatus for you. If Homebrew still reports it as
+untrusted, for example when upgrading a copy you installed with an older
+Homebrew, run this once and try again:
+
+```sh
+brew trust --cask nbolar/playstatus/playstatus
+```

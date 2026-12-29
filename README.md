@@ -77,6 +77,15 @@ Homebrew to replace an auto-updating cask, run:
 brew upgrade --cask --greedy nbolar/playstatus/playstatus
 ```
 
+Homebrew 6 and later only loads third-party casks you have trusted. The install
+command above trusts PlayStatus for you. If Homebrew still reports it as
+untrusted, for example when upgrading a copy you installed with an older
+Homebrew, run this once and try again:
+
+```sh
+brew trust --cask nbolar/playstatus/playstatus
+```
+
 ## How people use PlayStatus day to day
 
 ### 1. Open the player from the menu bar
