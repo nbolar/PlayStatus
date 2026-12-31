@@ -12,6 +12,7 @@
 
 /* Begin PBXFileReference section */
 		4E32762D2F258FE00048B632 /* PlayStatus.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PlayStatus.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BC15F00169F04F24AE130003 /* LastFMTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LastFMTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -22,17 +23,32 @@
 			);
 			target = 4E32762C2F258FE00048B632 /* PlayStatus */;
 		};
+		BC15F00169F04F24AE130004 /* Scrobbling sources in LastFMTests */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Core/BuildSecrets.swift,
+				Core/PlaybackTypes.swift,
+				System/KeychainStore.swift,
+				System/Playback/PlaybackSessionTracker.swift,
+				System/Scrobbling/LastFMClient.swift,
+				System/Scrobbling/LastFMProxySettings.swift,
+				System/Scrobbling/ScrobbleQueue.swift,
+			);
+			target = BC15F00169F04F24AE130002 /* LastFMTests */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		4E32762F2F258FE00048B632 /* PlayStatus */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
+				BC15F00169F04F24AE130004 /* Scrobbling sources in LastFMTests */,
 				4E32763E2F2594920048B632 /* Exceptions for "PlayStatus" folder in "PlayStatus" target */,
 			);
 			path = PlayStatus;
 			sourceTree = "<group>";
 		};
+		BC15F00169F04F24AE130001 /* LastFMTests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Tests/LastFMTests; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -51,6 +67,7 @@
 			isa = PBXGroup;
 			children = (
 				4E32762F2F258FE00048B632 /* PlayStatus */,
+				BC15F00169F04F24AE130001 /* LastFMTests */,
 				4E32762E2F258FE00048B632 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -58,6 +75,7 @@
 		4E32762E2F258FE00048B632 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				BC15F00169F04F24AE130003 /* LastFMTests.xctest */,
 				4E32762D2F258FE00048B632 /* PlayStatus.app */,
 			);
 			name = Products;
@@ -88,6 +106,22 @@
 			productName = PlayStatus;
 			productReference = 4E32762D2F258FE00048B632 /* PlayStatus.app */;
 			productType = "com.apple.product-type.application";
+		};
+		BC15F00169F04F24AE130002 /* LastFMTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BC15F00169F04F24AE130006 /* LastFMTests configurations */;
+			buildPhases = (
+				BC15F00169F04F24AE130005 /* Sources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (
+				BC15F00169F04F24AE130001 /* LastFMTests */,
+			);
+			name = LastFMTests;
+			productName = LastFMTests;
+			productReference = BC15F00169F04F24AE130003 /* LastFMTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -122,6 +156,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+				BC15F00169F04F24AE130002 /* LastFMTests */,
 				4E32762C2F258FE00048B632 /* PlayStatus */,
 			);
 		};
@@ -145,6 +180,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BC15F00169F04F24AE130005 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
@@ -373,6 +409,26 @@
 			};
 			name = Release;
 		};
+		BC15F00169F04F24AE130007 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bolar.PlayStatus.LastFMTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		BC15F00169F04F24AE130008 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bolar.PlayStatus.LastFMTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -390,6 +446,15 @@
 			buildConfigurations = (
 				4E3276392F258FE10048B632 /* Debug */,
 				4E32763A2F258FE10048B632 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BC15F00169F04F24AE130006 /* LastFMTests configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BC15F00169F04F24AE130007 /* Debug */,
+				BC15F00169F04F24AE130008 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

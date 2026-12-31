@@ -10,6 +10,7 @@ struct ScrobblingSettingsContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             accountCard
+            LastFMProxyCard()
 
             if scrobbler.isConfigured {
                 behaviourCard
@@ -58,6 +59,13 @@ struct ScrobblingSettingsContent: View {
 
                         Spacer(minLength: 8)
 
+                        if let url = scrobbler.authorizationURL {
+                            Button("Copy sign-in link") {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.writeObjects([url as NSURL])
+                            }
+                            .controlSize(.small)
+                        }
                         Button("Cancel") { scrobbler.cancelConnect() }
                             .buttonStyle(.bordered)
                             .controlSize(.small)

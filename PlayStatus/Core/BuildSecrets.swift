@@ -19,7 +19,7 @@ import Foundation
 /// extracted from it. Last.fm's desktop clients all work this way, and the key identifies the
 /// application, not the user. The per-user session key is the sensitive value, and that lives
 /// in the Keychain.
-enum BuildSecrets {
+nonisolated enum BuildSecrets {
     static let lastFMAPIKey: String = infoValue("LastFMAPIKey")
     static let lastFMSharedSecret: String = infoValue("LastFMSharedSecret")
 
